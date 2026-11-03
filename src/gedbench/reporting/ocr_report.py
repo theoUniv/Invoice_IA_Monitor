@@ -34,7 +34,11 @@ ENGINE_LABELS = {
 
 
 def load_ocr(cfg: Config, experiment: str) -> pd.DataFrame:
-    df = pd.read_parquet(cfg.path("silver") / "ocr" / f"experiment={experiment}")
+    path = cfg.path("silver") / "ocr" / f"experiment={experiment}"
+    # Une expérience n'est lisible qu'une fois terminée (marqueur Spark ou écriture locale complète)
+    if not ((path / "_SUCCESS").exists() or (path / "part-local.parquet").exists()):
+        raise FileNotFoundError(path)
+    df = pd.read_parquet(path)
     df = df[df["error"].isna()].copy()
     readable = df["fields_readable"].map(json.loads)
     df["all_readable"] = readable.map(lambda d: all(d.values()))
