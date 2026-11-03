@@ -32,6 +32,9 @@ def corpus(
     cfg = load_config(config)
     seed_everything(cfg.seed)
     build_corpus(cfg, n_documents=n)
+    from gedbench.reporting.corpus_report import corpus_report
+
+    typer.echo(f"rapport : {corpus_report(cfg)}")
 
 
 if __name__ == "__main__":
