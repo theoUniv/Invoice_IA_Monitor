@@ -30,11 +30,15 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-spark = ["pyspark>=3.5,<3.6"]
+spark = ["pyspark>=4.0,<4.1"]
 tracking = ["mlflow-skinny>=2.14"]
 ocr-dl = ["python-doctr[torch]>=0.9", "easyocr>=1.7"]
+spacy-models = [
+    "fr-core-news-sm @ https://github.com/explosion/spacy-models/releases/download/fr_core_news_sm-3.8.0/fr_core_news_sm-3.8.0-py3-none-any.whl",
+    "fr-core-news-lg @ https://github.com/explosion/spacy-models/releases/download/fr_core_news_lg-3.8.0/fr_core_news_lg-3.8.0-py3-none-any.whl",
+]
 nlp = [
-    "spacy>=3.7,<3.8",
+    "spacy>=3.8,<3.9",
     "torch>=2.3",
     "transformers>=4.44",
     "datasets>=2.20",
@@ -52,6 +56,9 @@ gedbench = "gedbench.cli:app"
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.metadata]
+allow-direct-references = true
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/gedbench"]
 
@@ -62,6 +69,10 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 ignore = ["SIM108"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/gedbench/reporting/*.py" = ["E501"]  # gabarits de texte Markdown
+"src/gedbench/cli.py" = ["B008"]  # idiome Typer
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

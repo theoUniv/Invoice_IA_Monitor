@@ -24,6 +24,16 @@ def cer(hypothesis: str, reference: str) -> float:
     return Levenshtein.distance(hypothesis, reference) / len(reference)
 
 
+def cer_bag_of_words(hypothesis: str, reference: str) -> float:
+    """CER indépendant de l'ordre de lecture : mots triés puis comparés caractère par caractère.
+
+    Le CER classique pénalise un moteur qui lit juste mais segmente les blocs autrement que la
+    référence (cas fréquent sur une page inclinée). Trier les mots neutralise cet effet ;
+    les erreurs de lecture, elles, restent comptées.
+    """
+    return cer(" ".join(sorted(hypothesis.split())), " ".join(sorted(reference.split())))
+
+
 def wer(hypothesis: str, reference: str) -> float:
     ref, hyp = reference.split(), hypothesis.split()
     if not ref:

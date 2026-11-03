@@ -53,3 +53,40 @@ evaluation:
   bootstrap_resamples: 1000
   confidence_level: 0.95
   routing_target_precision: 0.99
+
+# Expériences de lecture (L3). Les plans complets sont trop coûteux sur un portable :
+# on échantillonne par gabarit, ce qui garde les 12 maquettes représentées à parts égales.
+ocr_experiments:
+  # H1 : prétraitement × résolution, moteur fixé (Tesseract, celui d'Invoicer)
+  preprocessing:
+    sample_per_template: 25
+    engines: [tesseract]
+    profiles: [clean_300, clean_200, clean_150, scan_300, scan_150, photo_300]
+    binarizations: [none, fixed150, otsu, sauvola]
+  # Comparaison des moteurs, chacun avec son propre prétraitement interne
+  engines:
+    sample_per_template: 10
+    engines: [pdftext, tesseract, doctr, easyocr]
+    profiles: [clean_300, scan_300, photo_300]
+    binarizations: [none]
+  # Lecture de production pour l'extraction (L4) : tout le corpus, condition « numérisé »
+  production:
+    engines: [pdftext, tesseract]
+    profiles: [scan_300]
+    binarizations: [sauvola]   # meilleure lisibilité sur scan_300 dans l'expérience `preprocessing` (reports/01)
+
+extraction:
+  token_clf:
+    epochs: 4
+    batch_size: 8
+    lr: 5.0e-5
+
+# Hypothèses de coût (L6). Ce sont des HYPOTHÈSES à sourcer ou ajuster avant citation dans le
+# mémoire : le rapport affiche les débits mesurés, puis les convertit avec ces paramètres.
+cost:
+  machine: "MacBook Air M2, 8 cœurs CPU, 16 Go, sans GPU"
+  machine_power_watts: 20          # consommation sous charge CPU soutenue (estimation)
+  electricity_eur_per_kwh: 0.25    # prix de l'électricité (hypothèse)
+  cloud_eur_per_hour: 0.30         # instance cloud 8 vCPU équivalente (hypothèse)
+  manual_minutes_per_document: [8, 15]   # P1 §2.1.1, traitement manuel
+  operator_eur_per_hour: 30        # coût horaire chargé d'un opérateur (hypothèse)
