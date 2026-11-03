@@ -37,5 +37,52 @@ def corpus(
     typer.echo(f"rapport : {corpus_report(cfg)}")
 
 
+@app.command()
+def ocr(
+    experiment: str = typer.Argument(..., help="Nom d'une expérience de `ocr_experiments`"),
+    config: str = typer.Option(None),
+    runner: str = typer.Option("spark", help="spark | local"),
+    cores: int = typer.Option(None, help="Nombre de cœurs (défaut : tous)"),
+) -> None:
+    """Étape bronze → silver : lecture des documents selon une expérience."""
+    from gedbench.pipeline.ocr_stage import run_experiment
+
+    cfg = load_config(config)
+    seed_everything(cfg.seed)
+    out = run_experiment(cfg, experiment, cfg["ocr_experiments"][experiment], runner=runner, cores=cores)
+    typer.echo(f"silver : {out}")
+
+
+@app.command()
+def extract(
+    extractors: list[str] = typer.Argument(
+        ..., help="invoicer, invoicer_silver, rules, lad_gabarits, spacy_sm, spacy_lg, camembert, lilt"
+    ),
+    config: str = typer.Option(None),
+    split: list[str] = typer.Option(None, help="random | template (défaut : les deux)"),
+    retrain: bool = typer.Option(False, help="Réentraîne les modèles même s'ils existent"),
+) -> None:
+    """Étape silver → gold : extraction des champs par une ou plusieurs méthodes."""
+    from gedbench.pipeline.extract_stage import run_extractor
+
+    cfg = load_config(config)
+    for name in extractors:
+        seed_everything(cfg.seed)
+        run_extractor(cfg, name, split or None, reuse_models=not retrain)
+
+
+@app.command()
+def report(
+    name: str = typer.Argument(..., help="corpus | ocr | extraction | calibration | couts | all"),
+    config: str = typer.Option(None),
+) -> None:
+    """Régénère un rapport `.md` à partir des couches silver et gold."""
+    from gedbench.reporting import build
+
+    cfg = load_config(config)
+    for path in build.build(cfg, name):
+        typer.echo(f"rapport : {path}")
+
+
 if __name__ == "__main__":
     app()

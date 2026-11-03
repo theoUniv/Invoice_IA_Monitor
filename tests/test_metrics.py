@@ -69,3 +69,10 @@ def test_bootstrap_contains_point():
     values = np.array([1, 0, 1, 1, 0, 1, 1, 1])
     point, lo, hi = bootstrap_ci(values, np.mean, n_resamples=200)
     assert lo <= point <= hi
+
+
+def test_cer_bag_of_words_ignores_order():
+    from gedbench.evaluation.metrics import cer_bag_of_words
+
+    assert cer_bag_of_words("total ttc facture", "facture total ttc") == 0
+    assert cer_bag_of_words("totai ttc", "total ttc") > 0

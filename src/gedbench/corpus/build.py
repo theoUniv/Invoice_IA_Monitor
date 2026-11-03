@@ -228,6 +228,9 @@ def build_corpus(cfg: Config, n_documents: int | None = None) -> Path:
             log.info("corpus.progress", generated=i + 1, total=n)
 
     manifest = assign_splits(pd.DataFrame(rows), cfg)
+    from gedbench.quality.contracts import validate_bronze
+
+    validate_bronze(manifest)
     gt = pd.DataFrame(truths)
     manifest.to_parquet(bronze / "manifest.parquet", index=False)
     gt.to_parquet(bronze / "ground_truth.parquet", index=False)
