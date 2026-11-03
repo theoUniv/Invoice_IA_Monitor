@@ -1,0 +1,55 @@
+# Configuration de référence des benchmarks. Toute exécution enregistre une copie
+# de ce fichier (et son empreinte) avec ses résultats, pour qu'un rapport soit
+# toujours rattachable à la configuration exacte qui l'a produit.
+
+seed: 20261103
+
+paths:
+  data: data
+  bronze: data/bronze
+  silver: data/silver
+  gold: data/gold
+  quarantine: data/quarantine
+  reports: reports
+  mlruns: mlruns
+
+corpus:
+  n_documents: 2000
+  n_suppliers: 150
+  n_clients: 300
+  n_templates: 12
+  doc_type_weights: {facture: 0.8, devis: 0.2}
+  invalid_siret_rate: 0.05          # SIRET volontairement faux (clé de Luhn) pour tester les contrôles
+  arithmetic_error_rate: 0.03       # factures dont TTC != HT + TVA (erreur émetteur, cf. P1 §2.3)
+  vat_rates: [0.20, 0.10, 0.055, 0.021]
+
+degradation:
+  # Profils appliqués à chaque document : nom -> paramètres
+  profiles:
+    clean_300:   {dpi: 300}
+    clean_200:   {dpi: 200}
+    clean_150:   {dpi: 150}
+    scan_300:    {dpi: 300, rotate_deg: 1.5, blur: 0.8, noise_std: 8, jpeg_quality: 70}
+    scan_150:    {dpi: 150, rotate_deg: 1.5, blur: 0.8, noise_std: 8, jpeg_quality: 70}
+    photo_300:   {dpi: 300, rotate_deg: 3.0, blur: 1.2, noise_std: 12, jpeg_quality: 55, illumination: 0.45}
+
+splits:
+  test_fraction: 0.25
+  # Découpage "par gabarit" : ces gabarits ne sont jamais vus à l'entraînement (protocole CloudScan, P2 §1.2.3)
+  held_out_templates: [9, 10, 11]
+
+fields:
+  - invoice_number
+  - issue_date
+  - supplier_siret
+  - supplier_vat
+  - supplier_name
+  - client_name
+  - total_ht
+  - total_tva
+  - total_ttc
+
+evaluation:
+  bootstrap_resamples: 1000
+  confidence_level: 0.95
+  routing_target_precision: 0.99
