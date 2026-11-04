@@ -87,7 +87,7 @@ def calibration_report(cfg: Config):
     figdir = cfg.path("reports") / "figures"
     figdir.mkdir(parents=True, exist_ok=True)
 
-    sections, summary = [], []
+    sections, summary, by_target = [], [], []
     learned = [e for e in ("lilt", "camembert") if e in set(pred.extractor)]
     for ext in learned + ["rules"]:
         for split in ("random", "template"):
@@ -96,6 +96,20 @@ def calibration_report(cfg: Config):
                 if p.empty:
                     continue
                 curves, extra = routing_curves(p.reset_index(drop=True), gt, cfg.seed)
+                if ext != "rules":
+                    for pol in ("confiance_calibree", "confiance_ocr", "hybride"):
+                        r = {
+                            "Méthode": EXTRACTOR_LABELS[ext],
+                            "Gabarits": SPLIT_LABELS[split],
+                            "Lecture": COND_LABELS[cond],
+                            "Politique": POLICY_LABELS[pol],
+                        }
+                        for t in (0.95, 0.98, 0.99):
+                            pt = best_operating_point(curves, pol, t)
+                            r[f"Automatisé à {fr_pct(t, 0)} de précision"] = (
+                                fr_pct(pt.automation) if pt is not None else "cible non atteinte"
+                            )
+                        by_target.append(r)
                 for pol in POLICY_LABELS:
                     if ext == "rules" and pol in (
                         "confiance",
@@ -174,13 +188,20 @@ Pour les politiques à seuil, le seuil retenu est le plus bas qui respecte la ci
 
 {table(pd.DataFrame(summary))}
 
+## Automatisation selon la précision exigée
+
+Part des documents traités sans intervention, pour trois exigences de précision sur ces documents.
+
+{table(pd.DataFrame(by_target))}
+
 ## Calibration et compromis automatisation / erreurs
 {"".join(sections)}
 ## Limites
 
 La réparation du numéro de facture a été écrite après examen des erreurs résiduelles sur les jeux de test :
 ses gains sont donc légèrement optimistes. La calibration est ajustée sur le jeu de test par validation
-croisée en deux plis ; un déploiement l'ajusterait sur un jeu de validation distinct.
+croisée en deux plis, et les seuils y sont choisis : les points de fonctionnement sont donc un peu
+optimistes, et un déploiement les fixerait sur un jeu de validation distinct.
 
 ## Lecture pour le mémoire
 
