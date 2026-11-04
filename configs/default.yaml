@@ -83,7 +83,7 @@ extraction:
     grad_accum: 2
     lr: 5.0e-5
     overrides:
-      lilt: {batch_size: 2, grad_accum: 4}   # même lot effectif ; LiLT-InfoXLM (vocabulaire de 250 k) sature la mémoire MPS
+      lilt: {batch_size: 2, grad_accum: 4, freeze_word_embeddings: true}   # même lot effectif ; LiLT-InfoXLM (vocabulaire de 250 k) sature la mémoire MPS
 
 # Hypothèses de coût (L6). Ce sont des HYPOTHÈSES à sourcer ou ajuster avant citation dans le
 # mémoire : le rapport affiche les débits mesurés, puis les convertit avec ces paramètres.

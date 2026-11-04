@@ -128,6 +128,7 @@ class TokenClassifierExtractor(Extractor):
         epochs: int = 4,
         batch_size: int = 4,
         grad_accum: int = 2,
+        freeze_word_embeddings: bool = False,
         lr: float = 5e-5,
         seed: int = 0,
     ):
@@ -135,6 +136,7 @@ class TokenClassifierExtractor(Extractor):
         self.name = arch
         self.model_dir = Path(model_dir) if model_dir else None
         self.grad_accum = grad_accum
+        self.freeze_word_embeddings = freeze_word_embeddings
         self.epochs, self.batch_size, self.lr, self.seed = epochs, batch_size, lr, seed
         import torch
 
@@ -233,7 +235,11 @@ class TokenClassifierExtractor(Extractor):
             collate_fn=self._collate,
             generator=torch.Generator().manual_seed(self.seed),
         )
-        opt = torch.optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=0.01)
+        if self.freeze_word_embeddings:
+            # Vocabulaire de 250 k mots : ~190 M de paramètres dont gradients et états d'Adam saturent 16 Go
+            self.model.get_input_embeddings().requires_grad_(False)
+        trainable = [p for p in self.model.parameters() if p.requires_grad]
+        opt = torch.optim.AdamW(trainable, lr=self.lr, weight_decay=0.01)
         steps = self.epochs * math.ceil(len(feats) / (self.batch_size * self.grad_accum))
         sched = get_linear_schedule_with_warmup(opt, int(0.1 * steps), steps)
         self.model.train()
@@ -247,11 +253,13 @@ class TokenClassifierExtractor(Extractor):
                 losses.append(loss.item())
                 # Lots réduits + accumulation : même lot effectif, empreinte mémoire divisée (portable 16 Go)
                 if i % self.grad_accum == 0 or i == len(loader):
-                    torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
+                    torch.nn.utils.clip_grad_norm_(trainable, 1.0)
                     opt.step()
                     sched.step()
                     opt.zero_grad()
                 if i % 50 == 0:
+                    if self.device == "mps":
+                        torch.mps.empty_cache()
                     log.info(
                         "token_clf.step",
                         arch=self.arch,

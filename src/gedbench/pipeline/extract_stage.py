@@ -72,6 +72,7 @@ def make_extractor(name: str, cfg: Config, split: str) -> Extractor:
             epochs=tc["epochs"],
             batch_size=tc["batch_size"],
             grad_accum=tc["grad_accum"],
+            freeze_word_embeddings=tc.get("freeze_word_embeddings", False),
             lr=tc["lr"],
             seed=cfg.seed,
         )
