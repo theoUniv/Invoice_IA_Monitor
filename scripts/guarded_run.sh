@@ -5,7 +5,6 @@
 # Usage : scripts/guarded_run.sh <journal> <commande…>   (seuil : GEDBENCH_MIN_FREE_PCT, 12 par défaut)
 log=$1; shift
 min_free=${GEDBENCH_MIN_FREE_PCT:-12}
-setopt monitor  # la commande a son propre groupe de processus, qu'on peut arrêter d'un bloc
 caffeinate -is "$@" >> "$log" 2>&1 &
 pid=$!
 while kill -0 $pid 2>/dev/null; do
@@ -14,9 +13,12 @@ while kill -0 $pid 2>/dev/null; do
   echo "{\"event\": \"guard\", \"free_pct\": ${free:-null}, \"load\": \"$(sysctl -n vm.loadavg)\", \"t\": \"$(date -u +%FT%TZ)\"}" >> "$log"
   if [[ -n $free && $free -lt $min_free ]]; then
     echo "{\"event\": \"guard.stop\", \"free_pct\": $free}" >> "$log"
-    kill -TERM -- -$pid
+    # Hors terminal, zsh ne crée pas de groupe de processus : on descend l'arbre depuis la commande
+    pkill -TERM -f 'gedbench --json-logs'
+    pkill -TERM -f 'pyspark.daemon'
     sleep 15
-    kill -KILL -- -$pid 2>/dev/null
+    pkill -KILL -f 'gedbench --json-logs'
+    kill -KILL $pid 2>/dev/null
   fi
 done
 wait $pid
