@@ -1,9 +1,9 @@
 # Rapport 00 — Le corpus SYNTH-FR
 
 > **Provenance**  
-> Généré le : `2026-11-03 17:22 UTC`  
-> Commit : `9b7485c-dirty`  
-> Empreinte de configuration : `b5adeb092f6d`  
+> Généré le : `2026-11-04 21:40 UTC`  
+> Commit : `1fb6c0a`  
+> Empreinte de configuration : `2b22066bfeb1`  
 > Graine : `20261103`  
 > Corpus : `SYNTH-FR — empreinte 34420b5b287dcc19`  
 

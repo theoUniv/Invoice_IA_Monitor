@@ -11,3 +11,4 @@ Chaque rapport est régénéré par `uv run gedbench report <nom>` et commence p
 | [`03_document_complet.md`](03_document_complet.md) | H4 | Ch. 3 — du champ au document | P1 §2.5.3, P2 §2.1.2 (loi pⁿ) |
 | [`04_calibration_routage.md`](04_calibration_routage.md) | H5 | Ch. 2 et 3 — chaîne hybride | P2 §2.4 (calibration), conclusion de la P2 (modèle + règles) |
 | [`05_couts.md`](05_couts.md) | H6 | Ch. 3 — coûts | P2 §1.4 (coût marginal par page) |
+| [`SYNTHESE.md`](SYNTHESE.md) | H1–H6 | Ch. 3 et bilan | Verdicts, nuances à écrire, limites |
