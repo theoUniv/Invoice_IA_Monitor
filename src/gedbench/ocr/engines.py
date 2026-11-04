@@ -72,8 +72,13 @@ class DoctrEngine(Engine):
         for block in res.pages[0].blocks:
             for line in block.lines:
                 for wd in line.words:
-                    (x0, y0), (x1, y1) = wd.geometry
-                    words.append(Word(wd.value, float(wd.confidence), x0 * w, y0 * h, x1 * w, y1 * h))
+                    # Page non redressée : la géométrie est un polygone ; on garde sa boîte englobante
+                    xs, ys = [float(p[0]) for p in wd.geometry], [float(p[1]) for p in wd.geometry]
+                    words.append(
+                        Word(
+                            wd.value, float(wd.confidence), min(xs) * w, min(ys) * h, max(xs) * w, max(ys) * h
+                        )
+                    )
         return OcrResult(words, w, h)
 
 
@@ -84,7 +89,7 @@ class EasyOcrEngine(Engine):
         reader = _easyocr_reader()
         words = []
         for box, text, conf in reader.readtext(img, paragraph=False):
-            xs, ys = [p[0] for p in box], [p[1] for p in box]
+            xs, ys = [float(p[0]) for p in box], [float(p[1]) for p in box]
             # EasyOCR renvoie des segments de ligne ; on les découpe en mots à boîtes proportionnelles
             tokens = text.split()
             x0, x1 = min(xs), max(xs)

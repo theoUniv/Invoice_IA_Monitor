@@ -200,6 +200,9 @@ def _run_with_checkpoints(
                 rows = pd.DataFrame(
                     list(pool.map(run_task, chunk.to_dict("records"))), columns=list(OUTPUT_COLUMNS)
                 )
+        failed = rows["error"].notna().mean()
+        if failed > 0.2:  # un moteur cassé doit arrêter le run tout de suite, pas après des heures
+            raise RuntimeError(f"{failed:.0%} de tâches en erreur : {rows['error'].dropna().iloc[0]}")
         tmp = ckpt / f".tmp-{len(parts) + start}.parquet"
         rows.astype(OUTPUT_COLUMNS).drop(columns="experiment").to_parquet(tmp, index=False)
         tmp.rename(ckpt / f"part-{time.time_ns()}.parquet")  # écriture atomique
