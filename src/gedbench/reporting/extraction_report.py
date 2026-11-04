@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -155,6 +157,29 @@ def generalisation_summary(docs: pd.DataFrame, condition: str) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def reading_ceiling(cfg: Config, docs: pd.DataFrame, docs_p: pd.DataFrame) -> pd.DataFrame:
+    """Part des documents dont les neuf valeurs figurent dans le texte lu : aucun extracteur ne fait mieux."""
+    silver = pd.read_parquet(cfg.path("silver") / "ocr" / "experiment=production")
+    silver = silver[silver.engine == "tesseract"]
+    readable = silver.set_index("doc_id")["fields_readable"].map(lambda s: all(json.loads(s).values()))
+    m = pd.read_parquet(cfg.path("bronze") / "manifest.parquet")
+    test = m[m.split_random == "test"].doc_id
+    common = m[(m.split_random == "test") & (m.split_template == "test")].doc_id
+    rows = []
+    for label, ids, frame in (("Jeu de test aléatoire", test, docs), ("Documents appariés", common, docs_p)):
+        r = {
+            "Périmètre": label,
+            "Documents": len(ids),
+            "Plafond de lecture": fr_pct(readable.loc[ids].mean()),
+        }
+        for ext in ("rules", "camembert", "lilt"):
+            d = frame[(frame.extractor == ext) & (frame.split == "random") & (frame.condition == "numerise")]
+            if len(d):
+                r[EXTRACTOR_LABELS[ext].split(" (")[0]] = fr_pct(d.doc_accuracy.iloc[0])
+        rows.append(r)
+    return pd.DataFrame(rows)
+
+
 def _generalisation_figure(docs: pd.DataFrame, condition: str, path) -> None:
     d = docs[(docs.condition == condition) & ~docs.extractor.str.startswith("spacy")]
     exts = [e for e in ORDER if e in set(d.extractor)]
@@ -250,6 +275,22 @@ Format identique au tableau CloudScan de la P2 §1.2.3.
 
 {table(generalisation_table(fields_p, "lad_gabarits", "numerise"))}
 
+### Le plafond de lecture
+
+Les modèles appris sont arrivés à la limite de ce que l'OCR leur transmet. Le plafond ci-dessous est la part
+de documents dont les neuf valeurs figurent exactement dans le texte lu par Tesseract :
+
+{table(reading_ceiling(cfg, docs, docs_p))}
+
+Sur les documents appariés, CamemBERT et LiLT touchent ce plafond, que leur gabarit ait été vu ou non. C'est
+pourquoi leurs scores sont identiques : les prédictions ne diffèrent que sur 3 documents au plus. Une fois le
+modèle entraîné, le facteur limitant n'est plus l'extraction mais la lecture.
+
+Ce résultat ne reproduit pas l'écart de cinq points de CloudScan (P2 §1.2.3), et il ne faut pas le lire comme
+une généralisation parfaite : les gabarits écartés ne sont que trois, ils partagent les quatre jeux de libellés
+des gabarits d'entraînement, et la comparaison porte sur {n_common} documents. Il établit seulement que, sur
+ce corpus, le modèle ne dépend pas de la maquette, alors que la LAD ne produit plus rien.
+
 ## 3. F1 par champ et par méthode
 
 {table(per_field)}
@@ -261,6 +302,11 @@ Format identique au tableau CloudScan de la P2 §1.2.3.
   connu, pas celui d'une règle quelconque.
 - La chaîne Invoicer est mesurée telle quelle : ses expressions régulières ont été écrites pour l'unique
   gabarit de son propre générateur. Son score illustre le premier verrou (gabarit), pas la qualité du code.
+- Contrôle de la reprise d'Invoicer : sur les 50 documents de son propre générateur, elle renseigne les
+  neuf champs dans 100 % des cas. Son score ci-dessus vient donc du changement de gabarit, pas d'un défaut
+  de la reprise.
+- LiLT a été entraîné avec ses plongements de mots gelés, faute de mémoire, et CamemBERT intégralement. Leur
+  écart ne compare donc pas seulement l'apport de la position.
 - Le corpus est synthétique et régulier ; le rapport 00 en détaille les limites.
 """
     return write_report(

@@ -1,7 +1,7 @@
 # PILOTAGE — Banc d'essai IA pour la GED (support de la Partie 3 du mémoire)
 
 > Document de pilotage. Il fixe le cadrage, l'architecture, le plan de travail et l'avancement.
-> Il est mis à jour à chaque étape. Statut actuel : **cadrage validé le 2026-11-03 — L3/L4 en cours.**
+> Il est mis à jour à chaque étape. Statut actuel : **benchmarks H1–H6 terminés le 2026-11-04 ; voir `reports/SYNTHESE.md`. Restent : REEL-FR, déploiement Airflow, lot L7.**
 
 ---
 
@@ -146,10 +146,12 @@ Empreinte estimée du projet complet : environnement Python avec PyTorch ≈ 2,5
 | 2026-11-03 | L0 | Lecture du mémoire (version du 3 nov., 49 p.), contextualisation d'Invoicer via CodeGraph, cadrage | Fait, validé par Théo |
 | 2026-11-03 | L1 | Socle : uv (Python 3.11 verrouillé), CLI `gedbench`, configuration à empreinte, ruff, pre-commit, CI GitHub Actions, git flow | Fait (`feature/l1-socle` → `develop`) |
 | 2026-11-03 | L2 | Corpus SYNTH-FR : 2 000 documents, 12 gabarits, 150 émetteurs, vérité terrain + boîtes, rapport 00 | Fait (`feature/l2-corpus` → `develop`) |
-| 2026-11-03 | L3 | Prétraitement × OCR sous Spark : expérience `preprocessing` (7 200 lectures) | En cours |
-| 2026-11-03 | L4 | Extracteurs : Invoicer (repris à l'identique), LAD à gabarits, règles, spaCy, CamemBERT, LiLT | Code et tests écrits ; exécution après L3 |
-| 2026-11-03 | L5–L6 | Routage hybride, calibration, coûts : code et rapports écrits | En attente des prédictions |
-| 2026-11-03 | L8 | DAG Airflow `dags/gedbench_pipeline.py` | Écrit, non déployé |
+| 2026-11-04 | L3 | Prétraitement (7 200 lectures), corpus complet (4 000), moteurs (1 200), rapport 01 | Fait |
+| 2026-11-04 | L4 | Invoicer, LAD, règles, spaCy, CamemBERT et LiLT sur 10 époques, rapports 02 et 03 | Fait |
+| 2026-11-04 | L5–L6 | Routage hybride, calibration, coûts, rapports 04 et 05 | Fait ; coûts à sourcer |
+| 2026-11-04 | L7 | Classification et recherche sémantique | Non réalisé (option) |
+| 2026-11-04 | L8 | DAG `dags/gedbench_pipeline.py` | Écrit, jamais exécuté |
+| 2026-11-04 | L9 | `reports/SYNTHESE.md` | Fait |
 
 ### Commandes
 
@@ -179,3 +181,7 @@ uv run gedbench report all           # régénère reports/*.md
 | 2026-11-03 | MLflow en magasin de fichiers local (`MLFLOW_ALLOW_FILE_STORE`) | `mlflow-skinny` sans base SQL ; suffisant pour un poste unique |
 | 2026-11-03 | Les coûts du rapport 05 reposent sur des hypothèses explicites (`configs/default.yaml`, `cost`) | Aucun prix n'est vérifié ; à sourcer avant citation |
 | 2026-11-04 | Un seul job lourd à la fois, `scripts/guarded_run.sh` (arrêt sous 12 % de mémoire libre), 1 fil PyTorch par processus, lots de 4 avec accumulation de gradient | Le Mac a redémarré le 3 nov. à 19h25 pendant Spark + docTR + EasyOCR + entraînement simultanés (cause probable, non prouvée) |
+| 2026-11-04 | 10 époques au lieu de 4 | À 4 époques la perte baissait encore et la confiance restait autour de 0,6 |
+| 2026-11-04 | LiLT : plongements de mots gelés, lots de 2, plafond mémoire MPS | Saturation de la mémoire ; limite la comparaison avec CamemBERT, signalée au rapport 02 |
+| 2026-11-04 | H3 mesurée sur les mêmes documents dans les deux découpages (108 documents) | Les deux jeux de test ne contenaient pas les mêmes gabarits |
+| 2026-11-04 | Confiance OCR et réparation du numéro ajoutées au routage | La confiance du modèle ne distingue pas les erreurs de lecture ; réparation écrite après examen des erreurs, signalé au rapport 04 |
