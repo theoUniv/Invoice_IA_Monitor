@@ -42,6 +42,21 @@ def _evaluated(cfg: Config):
     return pred, gt, fields, docs, corr
 
 
+def paired_evaluation(cfg: Config, pred: pd.DataFrame, gt: pd.DataFrame):
+    """Évalue les deux découpages sur les mêmes documents, pour isoler l'effet du gabarit.
+
+    Les jeux de test des deux découpages diffèrent : le découpage par gabarit ne contient que les
+    gabarits écartés, plus faciles ou plus difficiles que la moyenne. On ne compare donc que les
+    documents présents dans les deux jeux de test : seul change le fait d'avoir vu leur gabarit.
+    """
+    m = pd.read_parquet(cfg.path("bronze") / "manifest.parquet")
+    common = set(m[(m.split_random == "test") & (m.split_template == "test")].doc_id)
+    sub = pred[pred.doc_id.isin(common)]
+    n_boot = cfg["evaluation"]["bootstrap_resamples"]
+    fields, docs, _ = evaluate(sub, gt, ["extractor", "split", "condition"], n_boot=n_boot, seed=cfg.seed)
+    return fields, docs, len(common)
+
+
 def _sorted(df: pd.DataFrame) -> pd.DataFrame:
     key = df["extractor"].map({e: i for i, e in enumerate(ORDER)})
     return df.assign(_k=key).sort_values(["_k", "split", "condition"]).drop(columns="_k")
@@ -165,12 +180,13 @@ def _generalisation_figure(docs: pd.DataFrame, condition: str, path) -> None:
     plt.close(fig)
 
 
-def extraction_report(cfg: Config, fields, docs, lenient) -> object:
+def extraction_report(cfg: Config, fields, docs, lenient, paired) -> object:
+    fields_p, docs_p, n_common = paired
     figdir = cfg.path("reports") / "figures"
     figdir.mkdir(parents=True, exist_ok=True)
     for cond in COND_LABELS:
         if cond in set(docs.condition):
-            _generalisation_figure(docs, cond, figdir / f"02_generalisation_{cond}.png")
+            _generalisation_figure(docs_p, cond, figdir / f"02_generalisation_{cond}.png")
     best_learned = "lilt" if "lilt" in set(docs.extractor) else "camembert"
     per_field = _sorted(
         fields[
@@ -209,25 +225,30 @@ Deux découpages du même corpus : aléatoire (chaque gabarit apparaît à l'ent
 gabarit (les gabarits {", ".join(map(str, cfg["splits"]["held_out_templates"]))} ne sont jamais vus à
 l'entraînement, ni par les modèles appris, ni par le paramétrage LAD).
 
+**Mesure appariée.** Les tableaux ci-dessous portent sur les **mêmes {n_common} documents** dans les deux
+colonnes : ceux des gabarits écartés présents dans les deux jeux de test. Seul change le fait que le
+gabarit ait été vu ou non. Le tableau de synthèse du haut de ce rapport ne permet pas cette comparaison,
+car ses deux jeux de test ne contiennent pas les mêmes gabarits.
+
 ![Généralisation, lecture numérisée](figures/02_generalisation_numerise.png)
 
 ### Synthèse — lecture numérisée
 
-{table(generalisation_summary(docs, "numerise"))}
+{table(generalisation_summary(docs_p, "numerise"))}
 
 ### Synthèse — PDF natif
 
-{table(generalisation_summary(docs, "natif"))}
+{table(generalisation_summary(docs_p, "natif"))}
 
 ### Par champ, meilleur modèle appris ({EXTRACTOR_LABELS[best_learned]}, lecture numérisée)
 
 Format identique au tableau CloudScan de la P2 §1.2.3.
 
-{table(generalisation_table(fields, best_learned, "numerise"))}
+{table(generalisation_table(fields_p, best_learned, "numerise"))}
 
 ### Par champ, LAD à gabarits (lecture numérisée)
 
-{table(generalisation_table(fields, "lad_gabarits", "numerise"))}
+{table(generalisation_table(fields_p, "lad_gabarits", "numerise"))}
 
 ## 3. F1 par champ et par méthode
 
@@ -349,4 +370,5 @@ def extraction_reports(cfg: Config) -> list:
     lenient = lenient_names(pred, gt)
     fields.to_parquet(cfg.path("gold") / "eval_fields.parquet", index=False)
     docs.to_parquet(cfg.path("gold") / "eval_docs.parquet", index=False)
-    return [extraction_report(cfg, fields, docs, lenient), document_report(cfg, fields, docs, corr)]
+    paired = paired_evaluation(cfg, pred, gt)
+    return [extraction_report(cfg, fields, docs, lenient, paired), document_report(cfg, fields, docs, corr)]

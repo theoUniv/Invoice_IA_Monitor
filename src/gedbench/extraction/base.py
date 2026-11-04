@@ -42,11 +42,15 @@ class Page:
 class Extraction:
     values: dict[str, str | None] = field(default_factory=lambda: dict.fromkeys(FIELDS))
     confidence: dict[str, float] = field(default_factory=lambda: dict.fromkeys(FIELDS, 0.0))
+    # Confiance du moteur de lecture sur les mots retenus : le modèle sait où est la valeur,
+    # seul l'OCR sait s'il l'a bien lue
+    ocr_confidence: dict[str, float] = field(default_factory=lambda: dict.fromkeys(FIELDS, 0.0))
 
-    def set(self, f: str, value, conf: float = 1.0) -> None:
+    def set(self, f: str, value, conf: float = 1.0, ocr_conf: float = 0.0) -> None:
         if value is not None and str(value).strip():
             self.values[f] = str(value).strip()
             self.confidence[f] = float(conf)
+            self.ocr_confidence[f] = float(ocr_conf)
 
 
 class Extractor:

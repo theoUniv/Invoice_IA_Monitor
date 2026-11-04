@@ -13,6 +13,7 @@ import pandas as pd
 from gedbench.config import Config
 from gedbench.evaluation.routing import best_operating_point, routing_curves
 from gedbench.pipeline.extract_stage import load_extractions
+from gedbench.reporting.corpus_report import FIELD_LABELS
 from gedbench.reporting.extraction_report import COND_LABELS, EXTRACTOR_LABELS, SPLIT_LABELS
 from gedbench.reporting.markdown import fr_number, fr_pct, table, write_report
 
@@ -21,7 +22,8 @@ POLICY_LABELS = {
     "confiance": "Seuil sur la confiance brute du modèle",
     "confiance_calibree": "Seuil sur la confiance calibrée",
     "controles": "Contrôles déterministes seuls",
-    "hybride": "Hybride : confiance calibrée + contrôles",
+    "confiance_ocr": "Confiance modèle + OCR, numéro réparé",
+    "hybride": "Hybride : confiance modèle + OCR, numéro réparé, contrôles",
 }
 
 
@@ -42,7 +44,12 @@ def _reliability(extra: dict, title: str, path) -> None:
 
 def _tradeoff(curves: pd.DataFrame, title: str, path) -> None:
     fig, ax = plt.subplots(figsize=(6.4, 4))
-    for pol, color in (("confiance", "#d08c2b"), ("confiance_calibree", "#7a9cc6"), ("hybride", "#1f4e79")):
+    for pol, color in (
+        ("confiance", "#d08c2b"),
+        ("confiance_calibree", "#7a9cc6"),
+        ("confiance_ocr", "#5a8f6a"),
+        ("hybride", "#1f4e79"),
+    ):
         c = curves[curves.policy == pol].sort_values("automation")
         ax.plot(c.automation, c.residual_error, label=POLICY_LABELS[pol], color=color)
     for pol, marker in (("controles", "s"), ("tout_automatique", "x")):
@@ -57,6 +64,20 @@ def _tradeoff(curves: pd.DataFrame, title: str, path) -> None:
     fig.tight_layout()
     fig.savefig(path, dpi=160)
     plt.close(fig)
+
+
+def _confidence_table(extra: dict) -> pd.DataFrame:
+    c = extra["confidence_by_field"]
+    return pd.DataFrame(
+        {
+            "Champ": c["field"].map(FIELD_LABELS),
+            "Exactitude": c["accuracy"].map(fr_pct),
+            "Modèle, champ juste": c["model_ok"].map(lambda v: fr_number(v, 3)),
+            "Modèle, champ faux": c["model_ko"].map(lambda v: fr_number(v, 3)),
+            "OCR, champ juste": c["ocr_ok"].map(lambda v: fr_number(v, 3)),
+            "OCR, champ faux": c["ocr_ko"].map(lambda v: fr_number(v, 3)),
+        }
+    )
 
 
 def calibration_report(cfg: Config):
@@ -76,7 +97,12 @@ def calibration_report(cfg: Config):
                     continue
                 curves, extra = routing_curves(p.reset_index(drop=True), gt, cfg.seed)
                 for pol in POLICY_LABELS:
-                    if ext == "rules" and pol in ("confiance", "confiance_calibree", "hybride"):
+                    if ext == "rules" and pol in (
+                        "confiance",
+                        "confiance_calibree",
+                        "confiance_ocr",
+                        "hybride",
+                    ):
                         continue  # une règle n'a pas de score de confiance : seuls les contrôles s'appliquent
                     if pol in ("controles", "tout_automatique"):
                         row = curves[curves.policy == pol].iloc[0]
@@ -123,7 +149,13 @@ def calibration_report(cfg: Config):
   **{fr_number(extra["ece_cal"], 3)}** après calibration isotonique (validation croisée en deux plis).
 - Exactitude document-complet sans routage : {fr_pct(extra["doc_accuracy"])} sur {extra["n_docs"]} documents,
   dont {extra["n_anomalies"]} factures réellement défectueuses (SIRET invalide ou TTC incohérent).
+- Après réparation déterministe du numéro : {fr_pct(extra["doc_accuracy_repaired"])}.
 - Taux de passage des contrôles : {checks}.
+
+Confiance moyenne selon que le champ est juste ou faux. Un écart nul signifie que le score ne distingue
+pas les erreurs :
+
+{table(_confidence_table(extra))}
 
 ![Fiabilité](figures/{stem}_fiabilite.png) ![Routage](figures/{stem}_routage.png)
 """)
@@ -144,6 +176,12 @@ Pour les politiques à seuil, le seuil retenu est le plus bas qui respecte la ci
 
 ## Calibration et compromis automatisation / erreurs
 {"".join(sections)}
+## Limites
+
+La réparation du numéro de facture a été écrite après examen des erreurs résiduelles sur les jeux de test :
+ses gains sont donc légèrement optimistes. La calibration est ajustée sur le jeu de test par validation
+croisée en deux plis ; un déploiement l'ajusterait sur un jeu de validation distinct.
+
 ## Lecture pour le mémoire
 
 - « Automatisé » est la grandeur comparable aux 32,6 % de factures traitées sans intervention d'Ardent

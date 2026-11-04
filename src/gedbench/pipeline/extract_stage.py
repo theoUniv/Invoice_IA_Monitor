@@ -65,6 +65,7 @@ def make_extractor(name: str, cfg: Config, split: str) -> Extractor:
         from gedbench.extraction.token_clf import TokenClassifierExtractor
 
         tc = cfg["extraction"]["token_clf"]
+        tc = tc | tc.get("overrides", {}).get(name, {})
         return TokenClassifierExtractor(
             name,
             model_dir=cfg.path("data") / "models" / f"{name}-{split}",
@@ -119,6 +120,7 @@ def run_extractor(
                         "doc_id": d,
                         "values": json.dumps(res.values, ensure_ascii=False),
                         "confidence": json.dumps(res.confidence),
+                        "ocr_confidence": json.dumps(res.ocr_confidence),
                         "seconds": time.perf_counter() - t_doc,
                         "fit_seconds": t_fit,
                     }
@@ -157,4 +159,6 @@ def load_extractions(cfg: Config) -> pd.DataFrame:
     df = pd.concat([pd.read_parquet(p) for p in parts], ignore_index=True)
     df["values"] = df["values"].map(json.loads)
     df["confidence"] = df["confidence"].map(json.loads)
+    raw_ocr = df["ocr_confidence"] if "ocr_confidence" in df else pd.Series([None] * len(df))
+    df["ocr_confidence"] = raw_ocr.map(lambda v: json.loads(v) if isinstance(v, str) else {})
     return df

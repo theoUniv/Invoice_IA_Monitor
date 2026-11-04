@@ -322,5 +322,5 @@ class TokenClassifierExtractor(Extractor):
                 continue
             scored = [(float(np.mean(probs[s, b] + probs[s, i])), s) for s in spans]
             conf, span = max(scored)
-            out.set(f, " ".join(page.words[k][0] for k in span), conf)
+            out.set(f, " ".join(page.words[k][0] for k in span), conf, min(page.words[k][1] for k in span))
         return out
