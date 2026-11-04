@@ -69,6 +69,7 @@ ocr_experiments:
     engines: [pdftext, tesseract, doctr, easyocr]
     profiles: [clean_300, scan_300, photo_300]
     binarizations: [none]
+    checkpoint_tasks: 24   # expérience longue : validée sur disque par lots, reprenable
   # Lecture de production pour l'extraction (L4) : tout le corpus, condition « numérisé »
   production:
     engines: [pdftext, tesseract]
@@ -77,9 +78,12 @@ ocr_experiments:
 
 extraction:
   token_clf:
-    epochs: 4
-    batch_size: 8
+    epochs: 10         # à 4 époques, la perte baissait encore nettement (0,18 → 0,14)
+    batch_size: 4      # lot effectif de 8 avec l'accumulation de gradient
+    grad_accum: 2
     lr: 5.0e-5
+    overrides:
+      lilt: {batch_size: 2, grad_accum: 4, freeze_word_embeddings: true}   # même lot effectif ; LiLT-InfoXLM (vocabulaire de 250 k) sature la mémoire MPS
 
 # Hypothèses de coût (L6). Ce sont des HYPOTHÈSES à sourcer ou ajuster avant citation dans le
 # mémoire : le rapport affiche les débits mesurés, puis les convertit avec ces paramètres.

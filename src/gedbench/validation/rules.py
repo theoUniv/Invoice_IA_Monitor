@@ -65,6 +65,21 @@ def vat_valid(vat: str, siren: str | None = None) -> bool:
     return siren is None or m.group(2) == _DIGITS.sub("", siren)[:9]
 
 
+def repair_invoice_number(value: str | None) -> str | None:
+    """Corrige les confusions de lecture typiques d'un numéro : filet de tableau collé, O/0, I/1.
+
+    C'est l'équivalent des référentiels de la LAD (P2 §1.1) : on connaît la forme attendue
+    (préfixe alphabétique puis partie numérique), donc on corrige sans modèle.
+    """
+    if not value:
+        return value
+    v = re.sub(r"^[^A-Za-z0-9]+|[^A-Za-z0-9]+$", "", value)
+    m = re.fullmatch(r"([A-Z]*?-?)([O0-9Il/\-]+)", v)
+    if not m:
+        return v
+    return m.group(1) + m.group(2).replace("O", "0").replace("I", "1").replace("l", "1")
+
+
 def amounts_consistent(
     total_ht: float | None, total_tva: float | None, total_ttc: float | None, tolerance: float = 0.01
 ) -> bool:

@@ -52,3 +52,33 @@ def test_run_task_pdftext_on_generated_doc(tmp_path):
     assert out["error"] is None
     assert out["cer"] == 0
     assert all(json.loads(out["fields_readable"]).values())
+
+
+def test_checkpointed_experiment_resumes(tmp_path):
+    from gedbench.config import load_config
+    from gedbench.corpus.build import build_corpus
+    from gedbench.pipeline.ocr_stage import run_experiment
+
+    cfg = load_config()
+    cfg.raw["paths"] |= {
+        "bronze": str(tmp_path / "b"),
+        "silver": str(tmp_path / "s"),
+        "quarantine": str(tmp_path / "q"),
+    }
+    build_corpus(cfg, n_documents=5)
+    spec = {
+        "engines": ["pdftext"],
+        "profiles": ["clean_300"],
+        "binarizations": ["none"],
+        "checkpoint_tasks": 2,
+    }
+    run_experiment(cfg, "t", spec, runner="local", cores=1)
+    ckpt = tmp_path / "s" / "ocr" / "_checkpoints" / "t"
+    parts = sorted(ckpt.glob("part-*.parquet"))
+    assert len(parts) == 3
+    parts[0].unlink()  # simule un lot perdu : seule cette partie doit être relue
+    out = run_experiment(cfg, "t", spec, runner="local", cores=1)
+    import pandas as pd
+
+    assert len(pd.read_parquet(out / "part-local.parquet")) == 5
+    assert len(list(ckpt.glob("part-*.parquet"))) == 3

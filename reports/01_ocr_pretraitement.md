@@ -1,9 +1,9 @@
 # Rapport 01 — Lecture : prétraitement, résolution, moteurs
 
 > **Provenance**  
-> Généré le : `2026-11-03 17:52 UTC`  
-> Commit : `f0a80b0-dirty`  
-> Empreinte de configuration : `e382f9f81897`  
+> Généré le : `2026-11-04 21:40 UTC`  
+> Commit : `1fb6c0a`  
+> Empreinte de configuration : `2b22066bfeb1`  
 > Graine : `20261103`  
 > Corpus : `SYNTH-FR — empreinte 34420b5b287dcc19`  
 
@@ -38,10 +38,12 @@ La configuration actuelle d'Invoicer (rendu `pdf2image` à 200 dpi, seuil fixe �
 
 ### Effet de la résolution
 
-| Comparaison                         | 300 dpi   | 150 dpi   | Perte (points)   |
-|:------------------------------------|:----------|:----------|:-----------------|
-| Propre 300 dpi → Propre 150 dpi     | 71,3 %    | 68,7 %    | 2,7              |
-| Numérisé 300 dpi → Numérisé 150 dpi | 73,0 %    | 67,3 %    | 5,7              |
+| Comparaison                         | Prétraitement             | 300 dpi   | 150 dpi   | Perte (points)   |
+|:------------------------------------|:--------------------------|:----------|:----------|:-----------------|
+| Propre 300 dpi → Propre 150 dpi     | meilleure binarisation    | 71,3 %    | 68,7 %    | 2,7              |
+| Propre 300 dpi → Propre 150 dpi     | seuil fixe 150 (Invoicer) | 68,3 %    | 47,3 %    | 21,0             |
+| Numérisé 300 dpi → Numérisé 150 dpi | meilleure binarisation    | 73,0 %    | 67,3 %    | 5,7              |
+| Numérisé 300 dpi → Numérisé 150 dpi | seuil fixe 150 (Invoicer) | 62,7 %    | 33,3 %    | 29,3             |
 
 ### Lisibilité par champ avec le prétraitement d'Invoicer
 
@@ -85,7 +87,22 @@ La configuration actuelle d'Invoicer (rendu `pdf2image` à 200 dpi, seuil fixe �
 
 ## 2. Moteurs de lecture
 
-*Expérience `engines` non encore exécutée.*
+**Protocole.** 120 documents (10 par gabarit), trois conditions, chaque moteur avec son
+prétraitement interne (aucune binarisation ajoutée). Temps mesurés sur un MacBook Air M2 (CPU), un
+processus par cœur.
+
+| Moteur                      | Condition            |   Pages | CER (ordre indépendant)   | Documents 9/9 lisibles [IC 95 %]   | Confiance moyenne   | s / page   |
+|:----------------------------|:---------------------|--------:|:--------------------------|:-----------------------------------|:--------------------|:-----------|
+| Couche texte PDF (sans OCR) | —                    |     120 | 0,00 %                    | 100,0 % [100,0 % ; 100,0 %]        | 1,00                | 0,03       |
+| Tesseract 5 (fra)           | Propre 300 dpi       |     120 | 5,48 %                    | 70,0 % [60,8 % ; 78,3 %]           | 0,92                | 0,73       |
+| Tesseract 5 (fra)           | Numérisé 300 dpi     |     120 | 7,15 %                    | 65,0 % [56,7 % ; 73,3 %]           | 0,91                | 1,08       |
+| Tesseract 5 (fra)           | Photographié 300 dpi |     120 | 58,85 %                   | 10,8 % [5,8 % ; 17,1 %]            | 0,86                | 1,29       |
+| docTR (DBNet + CRNN)        | Propre 300 dpi       |     120 | 3,06 %                    | 43,3 % [35,0 % ; 51,7 %]           | 0,92                | 11,60      |
+| docTR (DBNet + CRNN)        | Numérisé 300 dpi     |     120 | 2,42 %                    | 59,2 % [50,8 % ; 67,5 %]           | 0,93                | 11,27      |
+| docTR (DBNet + CRNN)        | Photographié 300 dpi |     120 | 2,62 %                    | 56,7 % [47,9 % ; 65,0 %]           | 0,93                | 11,51      |
+| EasyOCR (CRAFT + CRNN)      | Propre 300 dpi       |     120 | 6,00 %                    | 44,2 % [35,0 % ; 53,3 %]           | 0,88                | 29,72      |
+| EasyOCR (CRAFT + CRNN)      | Numérisé 300 dpi     |     120 | 5,63 %                    | 49,2 % [40,8 % ; 58,3 %]           | 0,88                | 35,78      |
+| EasyOCR (CRAFT + CRNN)      | Photographié 300 dpi |     120 | 6,38 %                    | 45,0 % [36,7 % ; 55,0 %]           | 0,88                | 33,48      |
 
 ## Lecture pour le mémoire
 

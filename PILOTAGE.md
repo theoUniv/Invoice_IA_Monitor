@@ -1,7 +1,7 @@
 # PILOTAGE — Banc d'essai IA pour la GED (support de la Partie 3 du mémoire)
 
 > Document de pilotage. Il fixe le cadrage, l'architecture, le plan de travail et l'avancement.
-> Il est mis à jour à chaque étape. Statut actuel : **PROPOSITION — en attente de validation par Théo.**
+> Il est mis à jour à chaque étape. Statut actuel : **benchmarks H1–H6 terminés le 2026-11-04 ; voir `reports/SYNTHESE.md`. Restent : REEL-FR, déploiement Airflow, lot L7.**
 
 ---
 
@@ -141,12 +141,47 @@ Empreinte estimée du projet complet : environnement Python avec PyTorch ≈ 2,5
 
 ## 10. Avancement
 
-| Date | Étape | Statut |
-|---|---|---|
-| 2026-11-03 | Lecture du mémoire (version du 3 nov., 49 p.) ; parties 1 et 2 rédigées, partie 3 vide | Fait |
-| 2026-11-03 | Contextualisation d'Invoicer via CodeGraph | Fait |
-| 2026-11-03 | Rédaction du cadrage (ce document) | Fait, en attente de validation |
+| Date | Lot | Étape | Statut |
+|---|---|---|---|
+| 2026-11-03 | L0 | Lecture du mémoire (version du 3 nov., 49 p.), contextualisation d'Invoicer via CodeGraph, cadrage | Fait, validé par Théo |
+| 2026-11-03 | L1 | Socle : uv (Python 3.11 verrouillé), CLI `gedbench`, configuration à empreinte, ruff, pre-commit, CI GitHub Actions, git flow | Fait (`feature/l1-socle` → `develop`) |
+| 2026-11-03 | L2 | Corpus SYNTH-FR : 2 000 documents, 12 gabarits, 150 émetteurs, vérité terrain + boîtes, rapport 00 | Fait (`feature/l2-corpus` → `develop`) |
+| 2026-11-04 | L3 | Prétraitement (7 200 lectures), corpus complet (4 000), moteurs (1 200), rapport 01 | Fait |
+| 2026-11-04 | L4 | Invoicer, LAD, règles, spaCy, CamemBERT et LiLT sur 10 époques, rapports 02 et 03 | Fait |
+| 2026-11-04 | L5–L6 | Routage hybride, calibration, coûts, rapports 04 et 05 | Fait ; coûts à sourcer |
+| 2026-11-04 | L7 | Classification et recherche sémantique | Non réalisé (option) |
+| 2026-11-04 | L8 | DAG `dags/gedbench_pipeline.py` | Écrit, jamais exécuté |
+| 2026-11-04 | L9 | `reports/SYNTHESE.md` | Fait |
+
+### Commandes
+
+```bash
+make install                         # environnement de base
+uv sync --group dev --all-extras     # + Spark, MLflow, OCR profonds, NLP
+uv run gedbench corpus               # bronze + rapport 00
+uv run gedbench ocr preprocessing    # silver (Spark) — idem engines, production
+uv run gedbench extract rules lad_gabarits invoicer camembert lilt
+uv run gedbench report all           # régénère reports/*.md
+```
 
 ## 11. Journal des décisions
 
-*(vide tant que le cadrage n'est pas validé)*
+| Date | Décision | Raison |
+|---|---|---|
+| 2026-11-03 | D1–D5 validés tels que proposés | Réponse de Théo |
+| 2026-11-03 | Dépôt distant : `github.com/theoUniv/Invoice_IA_Monitor` (créé par Théo) ; git flow `main`/`develop`/`feature/*` | Demande de Théo |
+| 2026-11-03 | Python 3.11 (et non 3.13) | Compatibilité de PyTorch, spaCy et docTR |
+| 2026-11-03 | PySpark 4.0 (et non 3.5) | Java 21 installé sur la machine, supporté par Spark 4 |
+| 2026-11-03 | Dégradations calculées à la volée, non stockées | 2 000 docs × 6 profils ≈ 2,5 Go d'images évités ; bronze reste la seule source de vérité |
+| 2026-11-03 | CER « indépendant de l'ordre de lecture » (mots triés) en plus du CER classique | Sur page inclinée, le CER classique mesure surtout l'ordre des blocs, pas la lecture |
+| 2026-11-03 | Ajout d'une chaîne **LAD à gabarits** (ancres + zones par émetteur, RAD par identifiants) | Matérialise la chaîne de 1998 décrite en P2 §1.1 et rend mesurable le premier verrou |
+| 2026-11-03 | La référence « Invoicer » = `nlp_processor.refine_entities` (couche gold), reprise à l'identique ; `ocr_processor.extract_entities` évaluée à part | C'est la fonction qui écrit les valeurs finales en base (repéré avec CodeGraph) |
+| 2026-11-03 | Modèle « mise en page » : LiLT-InfoXLM ; LayoutLMv3 écarté | LiLT est multilingue et cité en P2 §1.3.3 ; LayoutLMv3 est anglophone et sous licence non commerciale |
+| 2026-11-03 | PaddleOCR écarté au profit de docTR et EasyOCR | paddlepaddle sur macOS arm64 alourdit l'environnement (~1 Go) pour un apport redondant |
+| 2026-11-03 | MLflow en magasin de fichiers local (`MLFLOW_ALLOW_FILE_STORE`) | `mlflow-skinny` sans base SQL ; suffisant pour un poste unique |
+| 2026-11-03 | Les coûts du rapport 05 reposent sur des hypothèses explicites (`configs/default.yaml`, `cost`) | Aucun prix n'est vérifié ; à sourcer avant citation |
+| 2026-11-04 | Un seul job lourd à la fois, `scripts/guarded_run.sh` (arrêt sous 12 % de mémoire libre), 1 fil PyTorch par processus, lots de 4 avec accumulation de gradient | Le Mac a redémarré le 3 nov. à 19h25 pendant Spark + docTR + EasyOCR + entraînement simultanés (cause probable, non prouvée) |
+| 2026-11-04 | 10 époques au lieu de 4 | À 4 époques la perte baissait encore et la confiance restait autour de 0,6 |
+| 2026-11-04 | LiLT : plongements de mots gelés, lots de 2, plafond mémoire MPS | Saturation de la mémoire ; limite la comparaison avec CamemBERT, signalée au rapport 02 |
+| 2026-11-04 | H3 mesurée sur les mêmes documents dans les deux découpages (108 documents) | Les deux jeux de test ne contenaient pas les mêmes gabarits |
+| 2026-11-04 | Confiance OCR et réparation du numéro ajoutées au routage | La confiance du modèle ne distingue pas les erreurs de lecture ; réparation écrite après examen des erreurs, signalé au rapport 04 |

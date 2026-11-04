@@ -38,3 +38,12 @@ def test_amounts():
     assert amounts_consistent(100.0, 20.0, 120.0)
     assert not amounts_consistent(100.0, 20.0, 121.0)
     assert not amounts_consistent(None, 20.0, 120.0)
+
+
+def test_repair_invoice_number():
+    from gedbench.validation.rules import repair_invoice_number
+
+    assert repair_invoice_number("INVO046490") == "INV0046490"
+    assert repair_invoice_number("|2024/009760") == "2024/009760"
+    assert repair_invoice_number("FAC-2024-93955") == "FAC-2024-93955"
+    assert repair_invoice_number(None) is None

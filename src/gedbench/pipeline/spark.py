@@ -19,6 +19,11 @@ def get_spark(app: str = "gedbench", cores: int | None = None):
         SparkSession.builder.appName(app)
         .master(master)
         .config("spark.driver.memory", os.environ.get("GEDBENCH_SPARK_DRIVER_MEMORY", "4g"))
+        # Un portable peut se suspendre : l'exécuteur local ne doit pas être déclaré perdu à la reprise
+        .config("spark.driver.host", "127.0.0.1")
+        .config("spark.driver.bindAddress", "127.0.0.1")
+        .config("spark.executor.heartbeatInterval", "120s")
+        .config("spark.network.timeout", "86400s")
         .config("spark.sql.execution.arrow.pyspark.enabled", "true")
         .config("spark.sql.execution.arrow.maxRecordsPerBatch", "8")
         .config("spark.python.worker.reuse", "true")  # garde les modèles chargés entre les tâches
