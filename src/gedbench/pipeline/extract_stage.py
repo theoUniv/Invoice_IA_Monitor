@@ -70,6 +70,7 @@ def make_extractor(name: str, cfg: Config, split: str) -> Extractor:
             model_dir=cfg.path("data") / "models" / f"{name}-{split}",
             epochs=tc["epochs"],
             batch_size=tc["batch_size"],
+            grad_accum=tc["grad_accum"],
             lr=tc["lr"],
             seed=cfg.seed,
         )

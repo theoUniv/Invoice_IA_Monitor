@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -125,13 +126,15 @@ class TokenClassifierExtractor(Extractor):
         model_dir: str | Path | None = None,
         device: str | None = None,
         epochs: int = 4,
-        batch_size: int = 8,
+        batch_size: int = 4,
+        grad_accum: int = 2,
         lr: float = 5e-5,
         seed: int = 0,
     ):
         self.arch, self.spec = arch, MODELS[arch]
         self.name = arch
         self.model_dir = Path(model_dir) if model_dir else None
+        self.grad_accum = grad_accum
         self.epochs, self.batch_size, self.lr, self.seed = epochs, batch_size, lr, seed
         import torch
 
@@ -231,20 +234,32 @@ class TokenClassifierExtractor(Extractor):
             generator=torch.Generator().manual_seed(self.seed),
         )
         opt = torch.optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=0.01)
-        steps = self.epochs * math.ceil(len(feats) / self.batch_size)
+        steps = self.epochs * math.ceil(len(feats) / (self.batch_size * self.grad_accum))
         sched = get_linear_schedule_with_warmup(opt, int(0.1 * steps), steps)
         self.model.train()
         for epoch in range(self.epochs):
             losses = []
-            for batch in loader:
+            t0 = time.perf_counter()
+            for i, batch in enumerate(loader, 1):
                 batch = {k: v.to(self.device) for k, v in batch.items()}
                 loss = self.model(**batch).loss
-                loss.backward()
-                torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
-                opt.step()
-                sched.step()
-                opt.zero_grad()
+                (loss / self.grad_accum).backward()
                 losses.append(loss.item())
+                # Lots réduits + accumulation : même lot effectif, empreinte mémoire divisée (portable 16 Go)
+                if i % self.grad_accum == 0 or i == len(loader):
+                    torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
+                    opt.step()
+                    sched.step()
+                    opt.zero_grad()
+                if i % 50 == 0:
+                    log.info(
+                        "token_clf.step",
+                        arch=self.arch,
+                        epoch=epoch + 1,
+                        batch=i,
+                        of=len(loader),
+                        seconds=round(time.perf_counter() - t0, 1),
+                    )
             log.info(
                 "token_clf.epoch", arch=self.arch, epoch=epoch + 1, loss=round(float(np.mean(losses)), 4)
             )

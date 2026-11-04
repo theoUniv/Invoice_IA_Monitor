@@ -78,7 +78,8 @@ ocr_experiments:
 extraction:
   token_clf:
     epochs: 4
-    batch_size: 8
+    batch_size: 4      # lot effectif de 8 avec l'accumulation de gradient
+    grad_accum: 2
     lr: 5.0e-5
 
 # Hypothèses de coût (L6). Ce sont des HYPOTHÈSES à sourcer ou ajuster avant citation dans le

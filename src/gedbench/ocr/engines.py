@@ -99,9 +99,18 @@ class EasyOcrEngine(Engine):
         return OcrResult(words, img.shape[1], img.shape[0])
 
 
+def _limit_torch_threads() -> None:
+    """Un fil par processus par défaut : c'est Spark qui parallélise (évite la sursouscription du CPU)."""
+    import torch
+
+    torch.set_num_threads(int(os.environ.get("GEDBENCH_TORCH_THREADS", "1")))
+
+
 @lru_cache(maxsize=1)
 def _doctr_model():
     from doctr.models import ocr_predictor
+
+    _limit_torch_threads()
 
     return ocr_predictor(
         det_arch="db_resnet50", reco_arch="crnn_vgg16_bn", pretrained=True, assume_straight_pages=False
@@ -111,6 +120,8 @@ def _doctr_model():
 @lru_cache(maxsize=1)
 def _easyocr_reader():
     import easyocr
+
+    _limit_torch_threads()
 
     return easyocr.Reader(["fr"], gpu=False, verbose=False)
 
