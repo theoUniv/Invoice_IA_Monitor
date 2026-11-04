@@ -69,6 +69,7 @@ ocr_experiments:
     engines: [pdftext, tesseract, doctr, easyocr]
     profiles: [clean_300, scan_300, photo_300]
     binarizations: [none]
+    checkpoint_tasks: 24   # expérience longue : validée sur disque par lots, reprenable
   # Lecture de production pour l'extraction (L4) : tout le corpus, condition « numérisé »
   production:
     engines: [pdftext, tesseract]

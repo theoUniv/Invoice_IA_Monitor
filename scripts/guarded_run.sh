@@ -6,7 +6,7 @@
 log=$1; shift
 min_free=${GEDBENCH_MIN_FREE_PCT:-12}
 setopt monitor  # la commande a son propre groupe de processus, qu'on peut arrêter d'un bloc
-caffeinate -i "$@" >> "$log" 2>&1 &
+caffeinate -is "$@" >> "$log" 2>&1 &
 pid=$!
 while kill -0 $pid 2>/dev/null; do
   sleep 20

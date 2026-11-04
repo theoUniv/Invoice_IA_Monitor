@@ -168,6 +168,49 @@ def build_tasks(cfg: Config, experiment: str, spec: dict) -> pd.DataFrame:
     return tasks
 
 
+def _run_with_checkpoints(
+    cfg: Config, experiment: str, tasks: pd.DataFrame, size: int, runner: str, cores: int | None
+) -> pd.DataFrame:
+    """Exécution par lots validés sur disque : un arrêt ne coûte que le lot en cours.
+
+    Pour les expériences longues sur portable. Une relance saute les tâches déjà lues.
+    """
+    ckpt = cfg.path("silver") / "ocr" / "_checkpoints" / experiment
+    ckpt.mkdir(parents=True, exist_ok=True)
+    key = ["doc_id", "engine", "profile", "binarization"]
+    parts = sorted(ckpt.glob("part-*.parquet"))
+    done = pd.concat([pd.read_parquet(p) for p in parts], ignore_index=True) if parts else None
+    todo = tasks.sample(frac=1, random_state=0)
+    if done is not None:
+        seen = set(map(tuple, done[done["error"].isna()][key].to_numpy()))
+        todo = todo[[tuple(r) not in seen for r in todo[key].to_numpy()]]
+    log.info("ocr.resume", experiment=experiment, done=len(tasks) - len(todo), remaining=len(todo))
+    spark = None
+    if runner == "spark":
+        from gedbench.pipeline.spark import get_spark
+
+        spark = get_spark(f"gedbench-ocr-{experiment}", cores)
+    for start in range(0, len(todo), size):
+        chunk = todo.iloc[start : start + size]
+        if spark is not None:
+            sdf = spark.createDataFrame(chunk).repartition(cores or 8)
+            rows = sdf.mapInPandas(_partition, schema=SPARK_SCHEMA).toPandas()
+        else:
+            with ProcessPoolExecutor(max_workers=cores) as pool:
+                rows = pd.DataFrame(
+                    list(pool.map(run_task, chunk.to_dict("records"))), columns=list(OUTPUT_COLUMNS)
+                )
+        tmp = ckpt / f".tmp-{len(parts) + start}.parquet"
+        rows.astype(OUTPUT_COLUMNS).drop(columns="experiment").to_parquet(tmp, index=False)
+        tmp.rename(ckpt / f"part-{time.time_ns()}.parquet")  # écriture atomique
+        log.info(
+            "ocr.checkpoint", experiment=experiment, done=start + len(chunk), remaining_at_start=len(todo)
+        )
+    result = pd.concat([pd.read_parquet(p) for p in sorted(ckpt.glob("part-*.parquet"))], ignore_index=True)
+    # Une tâche en erreur puis réussie à la relance ne garde que sa dernière lecture
+    return result.sort_values("error", na_position="last").drop_duplicates(key, keep="last")
+
+
 def run_experiment(
     cfg: Config, experiment: str, spec: dict, runner: str = "spark", cores: int | None = None
 ) -> Path:
@@ -175,7 +218,11 @@ def run_experiment(
     out_dir = cfg.path("silver") / "ocr" / f"experiment={experiment}"
     log.info("ocr.start", experiment=experiment, tasks=len(tasks), runner=runner)
     t0 = time.perf_counter()
-    if runner == "spark":
+    if spec.get("checkpoint_tasks"):
+        result = _run_with_checkpoints(cfg, experiment, tasks, spec["checkpoint_tasks"], runner, cores)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        result.to_parquet(out_dir / "part-local.parquet", index=False)
+    elif runner == "spark":
         from gedbench.pipeline.spark import get_spark
 
         spark = get_spark(f"gedbench-ocr-{experiment}", cores)
