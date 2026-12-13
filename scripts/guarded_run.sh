@@ -15,9 +15,11 @@ while kill -0 $pid 2>/dev/null; do
     echo "{\"event\": \"guard.stop\", \"free_pct\": $free}" >> "$log"
     # Hors terminal, zsh ne crée pas de groupe de processus : on descend l'arbre depuis la commande
     pkill -TERM -f 'gedbench --json-logs'
+    pkill -TERM -f 'gedbench.fatura --json-logs'
     pkill -TERM -f 'pyspark.daemon'
     sleep 15
     pkill -KILL -f 'gedbench --json-logs'
+    pkill -KILL -f 'gedbench.fatura --json-logs'
     kill -KILL $pid 2>/dev/null
   fi
 done

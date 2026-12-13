@@ -94,3 +94,10 @@ cost:
   cloud_eur_per_hour: 0.30         # instance cloud 8 vCPU équivalente (hypothèse)
   manual_minutes_per_document: [8, 15]   # P1 §2.1.1, traitement manuel
   operator_eur_per_hour: 30        # coût horaire chargé d'un opérateur (hypothèse)
+
+# Jeu externe FATURA (rapport 06). Sur le Mac, XLM-R et LiLT partagent le vocabulaire de 250 k mots
+# d'InfoXLM : plongements gelés pour les deux, pour tenir en mémoire et rester comparables.
+fatura:
+  overrides:
+    xlmr: {batch_size: 2, grad_accum: 4, freeze_word_embeddings: true}
+    lilt: {batch_size: 2, grad_accum: 4, freeze_word_embeddings: true}

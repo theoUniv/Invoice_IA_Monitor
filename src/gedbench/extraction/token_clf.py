@@ -36,6 +36,8 @@ MODELS = {
     "camembert": {"checkpoint": "almanach/camembert-base", "layout": False},
     # Le tokenizer fourni avec LiLT (LayoutXLM) exige les boîtes en entrée ; InfoXLM partageant le
     # vocabulaire de XLM-RoBERTa, on tokenise avec ce dernier et on aligne les boîtes nous-mêmes.
+    # Témoin sans mise en page pour les documents anglais (FATURA) : même vocabulaire que LiLT-InfoXLM
+    "xlmr": {"checkpoint": "FacebookAI/xlm-roberta-base", "layout": False},
     "lilt": {
         "checkpoint": "SCUT-DLVCLab/lilt-infoxlm-base",
         "tokenizer": "FacebookAI/xlm-roberta-base",
@@ -131,8 +133,17 @@ class TokenClassifierExtractor(Extractor):
         freeze_word_embeddings: bool = False,
         lr: float = 5e-5,
         seed: int = 0,
+        fields: tuple[str, ...] = FIELDS,
+        absent_confidence: bool = False,
     ):
         self.arch, self.spec = arch, MODELS[arch]
+        # Jeu de champs propre à chaque corpus (FATURA n'a ni SIRET ni TVA)
+        self.fields = tuple(fields)
+        self.labels = ["O"] + [f"{p}-{f}" for f in self.fields for p in ("B", "I")]
+        self.label2id = {label: i for i, label in enumerate(self.labels)}
+        # Si vrai, un champ non trouvé reçoit la confiance « absent » 1 - max P(B-champ) : utile quand
+        # l'absence est une réponse juste (gabarits sans ce champ)
+        self.absent_confidence = absent_confidence
         self.name = arch
         self.model_dir = Path(model_dir) if model_dir else None
         self.grad_accum = grad_accum
@@ -151,7 +162,10 @@ class TokenClassifierExtractor(Extractor):
             self.spec.get("tokenizer", checkpoint) if checkpoint == self.spec["checkpoint"] else checkpoint
         )
         self.model = AutoModelForTokenClassification.from_pretrained(
-            checkpoint, num_labels=len(LABELS), id2label=dict(enumerate(LABELS)), label2id=LABEL2ID
+            checkpoint,
+            num_labels=len(self.labels),
+            id2label=dict(enumerate(self.labels)),
+            label2id=self.label2id,
         ).to(self.device)
 
     def _encode(self, page: Page, labels: list[str] | None):
@@ -187,7 +201,7 @@ class TokenClassifierExtractor(Extractor):
             if labels is not None:
                 prev, lab = None, []
                 for j in word_idx:
-                    lab.append(-100 if j is None or j == prev else LABEL2ID[labels[win.word_ids[j]]])
+                    lab.append(-100 if j is None or j == prev else self.label2id[labels[win.word_ids[j]]])
                     prev = j
                 item["labels"] = lab
             feats.append(item)
@@ -211,7 +225,9 @@ class TokenClassifierExtractor(Extractor):
         return out
 
     # ---------------------------------------------------------------- entraînement
-    def fit(self, pages: list[Page], truths: list[dict]) -> TokenClassifierExtractor:
+    def fit(
+        self, pages: list[Page], truths: list[dict], labels: list[list[str]] | None = None
+    ) -> TokenClassifierExtractor:
         import torch
         from torch.utils.data import DataLoader
         from transformers import get_linear_schedule_with_warmup
@@ -219,12 +235,16 @@ class TokenClassifierExtractor(Extractor):
         torch.manual_seed(self.seed)
         self._load(self.spec["checkpoint"])
         feats, matched, total = [], 0, 0
-        for page, t in zip(pages, truths, strict=True):
-            page.words = order_words(page.words)
-            labels = bio_labels(page, json.loads(t["printed"]), json.loads(t["boxes"]))
-            matched += len({lab[2:] for lab in labels if lab != "O"})
-            total += len(FIELDS)
-            feats += self._encode(page, labels)
+        for k, (page, t) in enumerate(zip(pages, truths, strict=True)):
+            if labels is None:
+                page.words = order_words(page.words)
+                lab = bio_labels(page, json.loads(t["printed"]), json.loads(t["boxes"]))
+                total += len(self.fields)
+            else:  # étiquettes fournies par l'appelant, mots déjà ordonnés
+                lab = labels[k]
+                total += sum(v is not None for v in t.values())
+            matched += len({x[2:] for x in lab if x != "O"})
+            feats += self._encode(page, lab)
         log.info(
             "token_clf.labels", arch=self.arch, windows=len(feats), field_match_rate=round(matched / total, 4)
         )
@@ -287,7 +307,7 @@ class TokenClassifierExtractor(Extractor):
     def word_probs(self, page: Page) -> np.ndarray:
         import torch
 
-        probs = np.zeros((len(page.words), len(LABELS)))
+        probs = np.zeros((len(page.words), len(self.labels)))
         counts = np.zeros(len(page.words))
         feats = self._encode(page, None)
         with torch.no_grad():
@@ -311,8 +331,8 @@ class TokenClassifierExtractor(Extractor):
         page.words = order_words(page.words)
         probs = self.word_probs(page)
         pred = probs.argmax(axis=1)
-        for f in FIELDS:
-            b, i = LABEL2ID[f"B-{f}"], LABEL2ID[f"I-{f}"]
+        for f in self.fields:
+            b, i = self.label2id[f"B-{f}"], self.label2id[f"I-{f}"]
             spans, cur = [], []
             for k, lab in enumerate(pred):
                 if lab in (b, i) and (lab == i and cur or lab == b or not cur):
@@ -327,6 +347,8 @@ class TokenClassifierExtractor(Extractor):
             if cur:
                 spans.append(cur)
             if not spans:
+                if self.absent_confidence:
+                    out.confidence[f] = float(1 - probs[:, b].max())
                 continue
             scored = [(float(np.mean(probs[s, b] + probs[s, i])), s) for s in spans]
             conf, span = max(scored)
