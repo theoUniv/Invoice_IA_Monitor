@@ -370,8 +370,8 @@ qui ne sont pas décrits.
 **Quoi :** insérer.
 
 > Cette machine a montré ses limites à plusieurs reprises. Le 3 novembre, elle a redémarré sous charge
-> alors que le traitement distribué, deux moteurs de lecture et un entraînement tournaient en même temps ;
-> le lendemain, trois heures de calcul ont été perdues avec Spark. L'espace disque est tombé à 2,5 Go
+> alors que le traitement distribué, deux moteurs de lecture et un entraînement tournaient en même temps,
+> puis s'est de nouveau arrêté le lendemain sur une erreur du système. L'espace disque est tombé à 2,5 Go
 > libres avant la contre-épreuve sur FATURA, et la mise en veille de l'ordinateur a interrompu un calcul
 > en cours. La mémoire disponible a aussi imposé d'entraîner LiLT et XLM-R avec leurs plongements de mots
 > gelés : un entraînement complet ne tenait pas dans 16 Go.
