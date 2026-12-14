@@ -6,6 +6,28 @@ FATURA et complète les limites. Les chiffres viennent des rapports `02`, `04`, 
 `07_protocole` ; chaque valeur est suivie de son intervalle de confiance à 95 % entre crochets. La mise
 en forme (numérotation, renvois, tableaux) reste à adapter au document final.
 
+## Où placer chaque bloc dans le mémoire (version Drive du 13/12)
+
+| Bloc de ce fichier | Emplacement dans le mémoire | Action |
+|---|---|---|
+| 3.x Protocole d'évaluation | P3, ch. 3, **3.1 Protocole et métriques** | Ajouter après le paragraphe existant |
+| 3.x+1, tableau et commentaire des seuils | P3, ch. 3, **3.5 Calibration et routage** | Remplacer la phrase « 72,8 % » du début, la ligne « Hybride » du tableau et le paragraphe « H5 est confirmée, avec trois réserves » |
+| 3.x+1, comparaisons appariées | P3, ch. 3, **3.3 L'extraction** | Remplacer le paragraphe « Enfin, LiLT n'apporte rien de mesurable face à CamemBERT » |
+| 3.x+2 Chaîne figée, factures neuves | P3, ch. 3, **fin de 3.5** | Ajouter comme dernière sous-partie |
+| 3.x+3 FATURA | **Nouvelle section 3.6**, avant « Débit et coût par page » | Insérer ; renuméroter 3.6 → 3.7 et 3.7 Synthèse → 3.8 |
+| Phrase « La perte de cinq points mesurée par CloudScan… nulle » | P3, ch. 3, 3.3 | Garder, et ajouter : « Sur FATURA (section 3.6), avec 50 gabarits, cette perte est bien mesurée : 4,6 à 8,9 points. » |
+| Synthèse | 3.7 (futur 3.8) | Ligne H3 : « Confirmée ; perte reproduite sur FATURA (4,6 à 8,9 points) » ; ligne H5 et ligne « Précision du routage » : « Hybride : 69,6 % du flux à 98 % visés (seuils hors test) » ; ajouter une ligne FATURA |
+| Limites | Bilan, **Les limites de l'étude** | Remplacer le paragraphe « La deuxième limite tient au protocole » ; compléter la première limite avec la phrase sur FATURA |
+| Difficultés rencontrées | Bilan, **Les difficultés rencontrées** | Fusionner avec le texte existant (éviter les doublons sur les 16 Go et la veille) |
+| Perspectives | Bilan, **Perspectives** | Retirer « avec des seuils fixés sur un jeu de validation distinct » (c'est fait) ; garder « réentraîner LiLT sans geler ses plongements » |
+| Notes 1 à 3 | Notes de bas de page | Note 1 aussi dans la bibliographie |
+| Glossaire | **Glossaire** en fin de mémoire | Ajouter les 11 entrées |
+
+Le chiffre 72,8 % apparaît aussi dans le **Résumé**, l'**Abstract**, l'introduction du **Bilan** et la
+**Conclusion** : le remplacer par « près de 70 % des documents pour une précision visée de 98 %, seuils
+fixés hors du jeu de test » (en anglais : « about 70% of documents at a 98% target precision, with
+thresholds set outside the test set »).
+
 ---
 
 ## 3.x Protocole d'évaluation
