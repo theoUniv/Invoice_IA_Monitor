@@ -28,11 +28,24 @@ B = 2000
 
 
 # --------------------------------------------------------------------------- chargement
-def load(manifest: pd.DataFrame) -> pd.DataFrame:
+def strip_glued_label(values: dict) -> dict:
+    """« to:Patrick Walker » → « Patrick Walker » : l'OCR colle le libellé au nom (« Bill to:Patrick »),
+    et un étiquetage par mot ne peut pas les séparer. Règle ajoutée APRÈS examen des erreurs."""
+    import re
+
+    return {
+        f: (re.sub(r"^[^\s:]*:", "", v).strip() or v) if f in ("client_name", "supplier_name") and v else v
+        for f, v in values.items()
+    }
+
+
+def load(manifest: pd.DataFrame, clean: bool = False) -> pd.DataFrame:
     parts = sorted((OUT / "gold").glob("*__*__*.parquet"))
     df = pd.concat([pd.read_parquet(p) for p in parts], ignore_index=True)
     for c in ("values", "confidence", "ocr_confidence"):
         df[c] = df[c].map(json.loads)
+    if clean:
+        df["values"] = df["values"].map(strip_glued_label)
     truth = manifest.set_index("doc_id")
     df["template"] = df.doc_id.map(truth.template)
     gt = df.doc_id.map(lambda d: json.loads(truth.at[d, "values"]))
@@ -261,6 +274,27 @@ def write_report(cfg: Config) -> Path:
         if a in models and b in models:
             d = paired_boot(gab[gab.model == a], gab[gab.model == b])
             w(f"| {NAMES[a]} − {NAMES[b]} | {pct(d[0])} points [{pct(d[1])} ; {pct(d[2])}] | {d[3]:.3f} |")
+    w("\n## Avec nettoyage du libellé collé (règle ajoutée après examen des erreurs)\n")
+    w(
+        "Sur les gabarits « Bill to:Nom », Tesseract lit « to:Patrick » en un seul mot : le modèle renvoie la "
+        "bonne zone, libellé compris. Une règle déterministe retire ce préfixe, pour tous les extracteurs. "
+        "Elle a été écrite après avoir vu les erreurs : ces chiffres sont une borne haute.\n"
+    )
+    dfc = load(manifest, clean=True)
+    gabc = dfc[(dfc.role == "test") & (dfc.protocol == "gabarits")]
+    w("| Modèle | Exactitude document complet | Nom du client |")
+    w("|---|---|---|")
+    jc = FIELDS.index("client_name")
+    for m in models:
+        g = gabc[gabc.model == m]
+        w(
+            f"| {NAMES[m]} | {ci(cluster_boot(g, doc_acc))} | {pct(np.array(g.correct.tolist())[:, jc].mean())} % |"
+        )
+    if {"lilt", "xlmr"} <= set(models):
+        d = paired_boot(gabc[gabc.model == "lilt"], gabc[gabc.model == "xlmr"])
+        w(
+            f"\nLiLT − XLM-R après nettoyage : {pct(d[0])} points [{pct(d[1])} ; {pct(d[2])}], p = {d[3]:.3f}.\n"
+        )
     w("\n## Chaîne hybride : seuils fixés sur la validation\n")
     w(
         "Score d'un document = minimum, sur ses champs, de la probabilité d'être juste (régression logistique "
