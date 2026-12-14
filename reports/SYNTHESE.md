@@ -8,8 +8,11 @@ haute, les écarts entre méthodes sont l'objet de la mesure.
 ## Le résultat central
 
 Sur des factures numérisées, la chaîne hybride (LiLT pour localiser, réparation déterministe du numéro,
-confiance du modèle et de l'OCR, contrôles déterministes) traite sans intervention **72,8 % des documents à 98 %
-de précision**, et envoie vers un humain 100 % des factures réellement défectueuses. Sans routage, 32,0 % des
+confiance du modèle et de l'OCR, contrôles déterministes) traite sans intervention **69,6 % des documents
+[58,3 ; 72,8] pour une précision visée de 98 %**, seuils réglés hors des documents mesurés (rapport 07 ; 72,8 %
+avec des seuils choisis sur le test). Sur 500 factures neuves, la chaîne figée en traite 75,6 % à 96,3 % de
+précision : les seuils perdent un à deux points de précision hors de leur jeu de réglage. Elle envoie vers un
+humain 100 % des factures réellement défectueuses. Sans routage, 32,0 % des
 documents contiennent au moins un champ faux. La chaîne actuelle d'Invoicer ne produit aucun document
 entièrement juste sur ces gabarits.
 
@@ -27,6 +30,7 @@ conclusion de la Partie 2 : la question n'est pas de choisir entre règles et ap
 | H4 | L'exactitude document-complet est bien inférieure à celle par champ (P2 §2.1.2) | Confirmé ; pⁿ est pessimiste | LiLT : 95,7 % par champ, 68,0 % par document, pⁿ prédit 65,5 %. Règles : 44,4 % observé, 27,8 % prédit | 03 |
 | H5 | Modèles surconfiants, contrôles déterministes utiles (P2 §2.4) | Confirmé | LiLT : confiance proche de 1,00 pour 96 % d'exactitude, ECE 0,042 puis 0,008 après calibration | 04 |
 | H6 | Le coût marginal par page est faible (P2 §1.4) | Confirmé, coûts à sourcer | Tesseract 1,1 s/page, LiLT 0,07 s/page sur MacBook Air M2 | 05 |
+| — | Contre-épreuve externe (FATURA, 50 gabarits) | Confirme H3 et H4 | Gabarits jamais vus : LiLT 63,2 %, XLM-R 58,8 %, règles 27,2 % de factures entièrement justes | 06 |
 | H7 | Classification et recherche sémantique | Non traité | Lot optionnel non réalisé | — |
 
 ## Ce qu'il faut écrire avec prudence
@@ -42,10 +46,14 @@ Ces points nuancent ou contredisent ce que les parties 1 et 2 laissent attendre.
 3. **Les moteurs profonds ne dominent pas partout (P2 §2.3.1).** Sur page propre, Tesseract reste devant en
    documents lisibles (70,0 % contre 43,3 % pour docTR), et il est 10 à 40 fois plus rapide. docTR est stable
    sur page photographiée (56,7 %), mais Tesseract avec Sauvola atteint 58,7 %, sur un échantillon différent.
-4. **Gabarits jamais vus (P2 §1.2.3).** La perte mesurée est nulle, pas de cinq points. Ne l'écris pas comme une
+4. **Gabarits jamais vus (P2 §1.2.3).** Sur SYNTH-FR, la perte mesurée est nulle ; sur FATURA (50 gabarits,
+   rapport 06), elle est de 8,9 points pour XLM-R et de 4,6 points pour LiLT, ce qui rejoint les cinq points de la
+   partie 2. Sur SYNTH-FR seul, la perte était nulle, pas de cinq points. Ne l'écris pas comme une
    généralisation parfaite : trois gabarits écartés seulement, un vocabulaire de libellés partagé avec
    l'entraînement, et 108 documents appariés. Le corpus est trop régulier pour trancher ce point.
-5. **LiLT n'apporte rien de mesurable face à CamemBERT.** 68,0 % contre 67,4 %, intervalles qui se recouvrent. Les
+5. **Sur SYNTH-FR, LiLT n'apporte rien de mesurable face à CamemBERT** (+0,6 point, p = 0,38). Sur FATURA, où la
+   mise en page varie davantage, LiLT bat XLM-R (même vocabulaire, texte seul) de 4,5 points [0,7 ; 8,7].
+   Sur SYNTH-FR : 68,0 % contre 67,4 %, intervalles qui se recouvrent. Les
    deux touchent le plafond de lecture sur les documents appariés. Par ailleurs, LiLT a été entraîné avec ses
    plongements gelés, faute de mémoire. On ne peut donc pas conclure sur l'apport de la position.
 6. **Le facteur limitant est la lecture, pas l'extraction.** Sur le jeu de test, 71,8 % des documents ont leurs neuf
@@ -73,8 +81,9 @@ différents et ne se comparent pas entre elles.
 | CamemBERT, 12 gabarits vus | 77,8 % | 71,8 % | cible non atteinte |
 | CamemBERT, 3 gabarits jamais vus | 81,8 % | 78,2 % | 57,1 % |
 
-Ces points sont un peu optimistes : les seuils sont choisis sur le jeu de test, et la réparation du numéro a été
-écrite après examen des erreurs. Un déploiement les fixerait sur un jeu de validation distinct.
+Ces points sont un peu optimistes : les seuils sont choisis sur le jeu de test. Le rapport 07 les recalcule avec
+des seuils réglés à part (69,6 % au lieu de 72,8 % à 98 %) et vérifie sur 500 factures neuves que la réparation
+du numéro, écrite après examen des erreurs, généralise (68,4 % → 81,8 % de documents justes).
 
 ## Correspondance avec le plan de la Partie 3
 
@@ -84,7 +93,8 @@ Ces points sont un peu optimistes : les seuils sont choisis sur le jeu de test, 
 
 ## Limites à reprendre dans « Bilan et perspectives »
 
-- Aucune facture réelle n'a été évaluée : le jeu REEL-FR reste à constituer. C'est la limite principale.
+- Aucune facture réelle n'a été évaluée (choix de confidentialité). FATURA, jeu externe lui aussi généré, sert de
+  contre-épreuve (rapport 06). C'est la limite principale.
 - Documents d'une page, sans écriture manuscrite ni tampon.
 - Les coûts du rapport 05 reposent sur des hypothèses à sourcer (`configs/default.yaml`, section `cost`).
 - Spark tourne en mode local sur une seule machine : le passage à l'échelle est prévu par le code, pas mesuré.
