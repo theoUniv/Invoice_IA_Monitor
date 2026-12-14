@@ -1,6 +1,6 @@
 # 06. Jeu externe FATURA : gabarits jamais vus, seuils fixés hors du test
 
-Commit `457e833`, graine 20261103. FATURA (Limam, Dhiaf et Kessentini, 2023, CC BY 4.0) : 2500 factures en anglais, 50 gabarits × 50 exemplaires tirés au hasard (un quart du jeu). Sept champs d'Invoicer (pas de SIRET ni de TVA intracommunautaire dans FATURA). Lecture Tesseract 5 (`eng`) après agrandissement ×3 des images à 72 dpi : 0.46 s par page.
+Commit `87a75db`, graine 20261103. FATURA (Limam, Dhiaf et Kessentini, 2023, CC BY 4.0) : 2500 factures en anglais, 50 gabarits × 50 exemplaires tirés au hasard (un quart du jeu). Sept champs d'Invoicer (pas de SIRET ni de TVA intracommunautaire dans FATURA). Lecture Tesseract 5 (`eng`) après agrandissement ×3 des images à 72 dpi : 0.46 s par page.
 
 ## Protocole
 
@@ -39,6 +39,9 @@ Les 325 factures de test du protocole 1 sont aussi prédites, dans la validation
 | Règles | 25,2 % | 25,2 % | 0,0 points [0,0 ; 0,0] |
 | XLM-R (texte seul) | 68,6 % | 59,7 % | 8,9 points [2,8 ; 16,1] |
 | LiLT (texte + position) | 68,9 % | 64,3 % | 4,6 points [0,6 ; 10,5] |
+
+![Généralisation FATURA](figures/06_fatura_generalisation.png)
+
 
 ## Comparaisons appariées (exactitude document complet, gabarits jamais vus)
 

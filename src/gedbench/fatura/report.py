@@ -196,6 +196,41 @@ def auto_stats(h: pd.DataFrame) -> tuple[tuple, tuple]:
     return automation, precision
 
 
+# --------------------------------------------------------------------------- figure
+def generalisation_figure(test: pd.DataFrame, models: list[str], path: Path) -> None:
+    """Factures entièrement justes, mêmes factures, maquette vue ou jamais vue (même style que le rapport 02)."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    ex = test[test.protocol == "exemplaires"]
+    gab = test[test.protocol == "gabarits"]
+    seen, unseen, lo_s, hi_s, lo_u, hi_u = [], [], [], [], [], []
+    for m in models:
+        a = ex[ex.model == m]
+        b = gab[(gab.model == m) & gab.doc_id.isin(a.doc_id)]
+        for frame, val, lo, hi in ((a, seen, lo_s, hi_s), (b, unseen, lo_u, hi_u)):
+            v = cluster_boot(frame, doc_acc)
+            val.append(v[0])
+            lo.append(v[0] - v[1])
+            hi.append(v[2] - v[0])
+    fig, ax = plt.subplots(figsize=(8, 3.8))
+    x = np.arange(len(models))
+    ax.bar(x - 0.2, seen, 0.4, yerr=[lo_s, hi_s], capsize=3, label="Maquettes vues", color="#1f4e79")
+    ax.bar(x + 0.2, unseen, 0.4, yerr=[lo_u, hi_u], capsize=3, label="Maquettes jamais vues", color="#d08c2b")
+    ax.set_xticks(x, [NAMES[m] for m in models], fontsize=8)
+    ax.set_ylabel("Factures entièrement justes")
+    ax.set_ylim(0, 1.0)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
+    ax.legend(fontsize=8)
+    ax.set_title("FATURA : généralisation à une maquette inconnue, mêmes factures", fontsize=10)
+    fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=160)
+    plt.close(fig)
+
+
 # --------------------------------------------------------------------------- rapport
 def write_report(cfg: Config) -> Path:
     manifest = pd.read_parquet(OUT / "bronze" / "manifest.parquet")
@@ -266,6 +301,8 @@ def write_report(cfg: Config) -> Path:
                 f"| {NAMES[m]} | {pct(doc_acc(a))} % | {pct(doc_acc(b))} % | "
                 f"{pct(d[0])} points [{pct(d[1])} ; {pct(d[2])}] |"
             )
+        generalisation_figure(test, models, Path("reports/figures/06_fatura_generalisation.png"))
+        w("\n![Généralisation FATURA](figures/06_fatura_generalisation.png)\n")
     w("\n## Comparaisons appariées (exactitude document complet, gabarits jamais vus)\n")
     w("| Comparaison | Écart [IC 95 %] | p bilatéral (bootstrap) |")
     w("|---|---|---|")
