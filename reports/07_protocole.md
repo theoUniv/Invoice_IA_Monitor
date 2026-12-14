@@ -35,3 +35,16 @@ Mêmes documents pour les deux extracteurs. « Seul A juste » : documents enti�
 | Gabarits jamais vus | LiLT-InfoXLM ajusté (texte + position) − Règles explicites généralistes | +15,8 pt [+12,6 pt ; +19,0 pt] | 74 | 0 | 1.06e-22 | 468 |
 | Gabarits jamais vus | CamemBERT ajusté (texte seul) − Règles explicites généralistes | +14,5 pt [+11,5 pt ; +17,7 pt] | 68 | 0 | 6.78e-21 | 468 |
 | Gabarits jamais vus | Règles explicites généralistes − Invoicer (chaîne actuelle) | +70,9 pt [+67,1 pt ; +75,2 pt] | 332 | 0 | 2.29e-100 | 468 |
+
+## 3. Chaîne figée face à 500 factures neuves
+
+Nouvelle graine (21261103) : nouveaux émetteurs et clients, mêmes 12 gabarits. Lecture comme en production (1.05 s par page). Modèles du découpage « gabarits vus », réparation du numéro, combinaison des confiances et seuils réglés sur l'ancien jeu de test : rien n'est ajusté sur ces documents.
+
+| Modèle | Document complet juste, brut | Après réparation du numéro | Cible | Sans intervention | Précision obtenue | Erreurs passées |
+|---|---|---|---|---|---|---|
+| lilt | 68,4 % | 81,8 % | 95,0 % | 82,0 % | 94,1 % | 24 / 410 |
+| | | | 98,0 % | 75,6 % | 96,3 % | 14 / 378 |
+| | | | 99,0 % | 19,8 % | 100,0 % | 0 / 99 |
+| camembert | 67,4 % | 81,2 % | 95,0 % | 81,2 % | 94,3 % | 23 / 406 |
+| | | | 98,0 % | 74,4 % | 96,5 % | 13 / 372 |
+| | | | 99,0 % | 19,6 % | 100,0 % | 0 / 98 |
